@@ -78,6 +78,10 @@ class LibrarianScanTest(unittest.TestCase):
             self.assertIn(f"warn|{category}|", result.stdout)
         self.assertNotIn("must never reach report", result.stdout)
 
+    def test_unterminated_card_frontmatter_is_incomplete(self):
+        self.card.write_text("#CHLOEAI:1\n---\norient: Missing closing marker\n")
+        self.assertIn(" INCOMPLETE;", self.run_scan().stdout)
+
     def test_missing_store_and_invalid_card_are_incomplete(self):
         self.store.rmdir()
         self.card.write_text("#CHLOEAI:1\n---\nmemories: [mem-unknown]\n---\n")

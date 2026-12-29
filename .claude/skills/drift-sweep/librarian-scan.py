@@ -51,7 +51,7 @@ def read_owned_file(root, path):
 
 def card_ids(text):
     parts = re.split(r"(?m)^---[ \t]*$", text, maxsplit=2)
-    if len(parts) < 2:
+    if len(parts) != 3:
         raise ValueError("missing card frontmatter")
     fields = re.findall(r"(?m)^memories:([^\n]*)\n((?:[ \t]+[^\n]*\n|[ \t]*\n)*)", parts[1])
     if not fields:
