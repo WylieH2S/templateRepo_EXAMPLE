@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
-# drift-sweep v0.1.53 — detect code/substrate drift in a repo.
+# drift-sweep v0.1.55 — detect code/substrate drift in a repo.
+#
+# v0.1.55: D-83 L1 advisory Librarian census on the control-plane checkout.
+#
+# v0.1.54: Run Git checks in linked worktrees and include them in fleet discovery.
 #
 # v0.1.53 (SESSION-154e, 2026-10-20): `plan-uncaptured` checks the LIVE plans on this host
 #   (D-77). Every `.md` in <config>/plans must be byte-identical in raw/<host>/, and a plans
@@ -664,6 +668,7 @@
 #
 # Flags:
 #   --quiet                  Suppress PASS lines; show only WARN and FAIL.
+#   --librarian              Add the local fleet memory census from repoManager
 #   --json                   Emit JSON to stdout instead of human-readable output.
 #   --fail-on=<categories>   Comma-separated list of categories that count toward
 #                            the exit code. All categories still run and report.
@@ -748,13 +753,16 @@ QUIET_OUTPUT=0
 FAIL_ON_CATEGORIES=""
 
 SELF="${BASH_SOURCE[0]}"
+SWEEP_DIR="$(cd "$(dirname "$SELF")" && pwd -P)"
 FLEET_MODE=0
 MAINTENANCE_MODE=0
 BACKSTOP_ONLY=0
+LIBRARIAN_SCAN=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --json) JSON_OUTPUT=1; shift ;;
+    --librarian) LIBRARIAN_SCAN=1; shift ;;
     --quiet) QUIET_OUTPUT=1; shift ;;
     --fleet) FLEET_MODE=1; shift ;;
     --maintenance) MAINTENANCE_MODE=1; shift ;;
@@ -784,6 +792,24 @@ if [ -n "$FAIL_ON_CATEGORIES" ]; then
     exit 1
   fi
 fi
+
+# Naming a census category explicitly must run the census.
+case ",$FAIL_ON_CATEGORIES," in
+  *,librarian-scan,*|*,dangling-memory-id,*|*,orphan-record,*|*,unsymlinked-project-key,*|*,provisional-staleness,*)
+    LIBRARIAN_SCAN=1 ;;
+esac
+if [ "$LIBRARIAN_SCAN" -eq 1 ]; then
+  if [ "$FLEET_MODE" -eq 1 ] || [ "$MAINTENANCE_MODE" -eq 1 ]; then
+    echo "Run --librarian against repoManager separately from --fleet or --maintenance." >&2
+    exit 2
+  fi
+fi
+
+# Check the marker at the requested root. Git resolves both a directory and a
+# linked worktree's gitfile. Ancestor discovery would also accept ordinary subfolders.
+is_checkout_root() {
+  git rev-parse --resolve-git-dir "$1/.git" >/dev/null 2>&1
+}
 
 # ── Fleet mode ────────────────────────────────────────────────
 # Explicit opt-in to iterate a workspace root, sweeping each child repo in its
@@ -816,7 +842,7 @@ if [ "$FLEET_MODE" = "1" ]; then
   }
   for _d in */; do
     _r="${_d%/}"
-    [ -d "$_r/.git" ] || continue
+    is_checkout_root "$_r" || continue
     echo "════════ $_r ════════"
     # shellcheck disable=SC2086
     SWEEP_FLEET_CHILD=1 bash "$SELF" $_pass "$_r"
@@ -844,7 +870,7 @@ if [ "$FLEET_MODE" = "1" ]; then
     case "$_sub" in
       "$_here"|"$_here"/*) _sub="" ;;   # already covered by the loop above
     esac
-    if [ -n "$_sub" ] && [ -d "$_sub/.git" ]; then
+    if [ -n "$_sub" ] && is_checkout_root "$_sub"; then
       echo "════════ $(basename "$_sub") (control plane — outside the workspace root) ════════"
       # shellcheck disable=SC2086
       SWEEP_FLEET_CHILD=1 bash "$SELF" $_pass "$_sub"
@@ -879,6 +905,9 @@ fi
 
 cd "$REPO" || { echo "Cannot enter $REPO" >&2; exit 2; }
 
+IS_GIT_ROOT=0
+is_checkout_root . && IS_GIT_ROOT=1
+
 # ── Container guard ───────────────────────────────────────────
 # This is a PER-REPO tool. Aimed at a directory that is not itself a git repo
 # but CONTAINS git repos (the ~/GitHub workspace root), the wisl-graph walker
@@ -891,10 +920,10 @@ cd "$REPO" || { echo "Cannot enter $REPO" >&2; exit 2; }
 # Discriminator: not a git repo, yet holding git children. drift-sweep
 # legitimately runs on genuine non-git folders (it degrades per-category), and
 # those have no git children, so this fires only on the container mistake.
-if [ ! -d .git ] && [ "${SWEEP_FLEET_CHILD:-0}" != "1" ]; then
+if [ "$IS_GIT_ROOT" -eq 0 ] && [ "${SWEEP_FLEET_CHILD:-0}" != "1" ]; then
   _child_repos=0
   for _d in */; do
-    [ -d "${_d}.git" ] && _child_repos=$((_child_repos + 1))
+    is_checkout_root "${_d%/}" && _child_repos=$((_child_repos + 1))
   done
   if [ "$_child_repos" -ge 2 ]; then
     echo "REFUSING: $(pwd)" >&2
@@ -1572,7 +1601,7 @@ if [ "$JSON_OUTPUT" -eq 0 ]; then
   # than in a SessionStart banner because the mistake is made when you cd into a repo
   # mid-session and commit, not at boot; this line appears at every pre-commit, in
   # every repo, and survives --quiet.
-  if [ -d .git ]; then
+  if [ "$IS_GIT_ROOT" -eq 1 ]; then
     _br=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
     # origin/HEAD is the real answer where it exists; fall back rather than assume.
     _def=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||')
@@ -1601,7 +1630,7 @@ list_source_files() {
 # ── 1. Working-tree health ────────────────────────────────────
 CURRENT_CATEGORY="working-tree"
 section "Working-tree health"
-if [ -d .git ]; then
+if [ "$IS_GIT_ROOT" -eq 1 ]; then
   # Churn measures human-authored lines: machine-generated lockfiles are
   # excluded (they rewrite in bulk on dependency changes) but remain visible
   # to the dirty-file count and every other gate.
@@ -1683,7 +1712,7 @@ fi
 # ── 2. Untracked important docs ───────────────────────────────
 CURRENT_CATEGORY="untracked-docs"
 section "Untracked important docs"
-if [ -d .git ]; then
+if [ "$IS_GIT_ROOT" -eq 1 ]; then
   untracked_important=$(git ls-files --others --exclude-standard 2>/dev/null \
     | grep -iE "(audit|findings|mission|handoff|decisions|charter|rules).*\.(md|${AI_EXT_RE})$" \
     || true)
@@ -1706,8 +1735,7 @@ fi
 # THE PROXY, AND HOW IT PASSES FALSELY. The proxy is a NAME LIST — old, testing,
 # _backup*, _TEMP* as a path component, or a _vN filename suffix. The property is "no dead
 # copy of the code is tracked". Blind to (1) a dead copy under any other name (prev/,
-# archive/, foo.py.orig), (2) cruft in a git WORKTREE, since `[ -d .git ]` is false there,
-# and (3) untracked cruft, by design. The dir match used to need a slash BEFORE the name
+# archive/, foo.py.orig) and (2) untracked cruft, by design. The dir match used to need a slash BEFORE the name
 # and allowed only direct children, so a top-level old/ and old/sub/x.py were both
 # invisible — a planted, committed old/planted.py passed (SESSION-152). It now matches the
 # component at any depth and reports the SHALLOWEST cruft dir, once.
@@ -1715,7 +1743,7 @@ CURRENT_CATEGORY="cruft"
 section "Known-cruft directories + versioned backups"
 cruft_found=0
 CRUFT_DIR_RE='old|testing|_backup[^/]*|_TEMP[^/]*'
-if [ -d .git ]; then
+if [ "$IS_GIT_ROOT" -eq 1 ]; then
   cruft_files=$(git ls-files 2>/dev/null \
     | grep -E "(^|/)(${CRUFT_DIR_RE})/" \
     || true)
@@ -1890,7 +1918,7 @@ rm -f "$src_list" "$bulk_text" 2>/dev/null
 # ── 6. Substrate vs. code freshness ───────────────────────────
 CURRENT_CATEGORY="mission-freshness"
 section "Substrate vs. code freshness"
-if [ -d .git ]; then
+if [ "$IS_GIT_ROOT" -eq 1 ]; then
   newest_code=0
   while IFS= read -r f; do
     [ -z "$f" ] || [ ! -f "$f" ] && continue
@@ -2263,7 +2291,7 @@ fi
 # pass. See WISL-STANDARD §Enforcement.
 CURRENT_CATEGORY="waystone-freshness"
 section "WISL waystone freshness"
-if [ -d .git ]; then
+if [ "$IS_GIT_ROOT" -eq 1 ]; then
   ws_found=0
   while IFS= read -r wf; do
     [ -z "$wf" ] || [ ! -f "$wf" ] && continue
@@ -2357,7 +2385,7 @@ fi
 # point is that it should be a DECISION, not something noticed three commits later.
 CURRENT_CATEGORY="branch-context"
 section "Branch context"
-if [ ! -d .git ]; then
+if [ "$IS_GIT_ROOT" -eq 0 ]; then
   pass "branch-context: not a git repo — skipping"
 else
   bc_branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
@@ -2395,7 +2423,7 @@ fi
 # fleet threshold.
 CURRENT_CATEGORY="ownership-coverage"
 section "WISL ownership coverage"
-if [ ! -d .git ]; then
+if [ "$IS_GIT_ROOT" -eq 0 ]; then
   pass "ownership-coverage: not a git repo — skipping"
 else
   oc_globs=$(find . -type f -name "_waystone.${AI_EXT}" -not -path './.git/*' 2>/dev/null \
@@ -2502,7 +2530,7 @@ if [ -n "$BS_STD" ]; then
 fi
 if [ -z "$BS_BUDGET" ] || [ -z "$BS_SLOTS_INDEX" ] || [ -z "$BS_SLOTS_SEAM" ] || [ -z "$BS_MAXSRC" ] || [ "$BS_SLOTS_INDEX" -eq 0 ] || [ "$BS_SLOTS_SEAM" -eq 0 ]; then
   pass "boot-source-size: COULD NOT CHECK — BOOT-CONTRACT R5 packet ceilings unreadable${BS_STD:+ at $BS_STD} (no built-in fallback, by design)"
-elif [ ! -d .git ]; then
+elif [ "$IS_GIT_ROOT" -eq 0 ]; then
   pass "boot-source-size: not a git repo — skipping"
 else
   bs_flagged=0
@@ -2625,7 +2653,7 @@ fi
 
 CURRENT_CATEGORY="validation-age"
 section "WISL validation age"
-if [ ! -d .git ]; then
+if [ "$IS_GIT_ROOT" -eq 0 ]; then
   pass "validation-age: not a git repo — skipping"
 else
   va_seen=0
@@ -2716,7 +2744,7 @@ fi
 
 CURRENT_CATEGORY="continuity-age"
 section "WISL continuity age (report-only)"
-if [ ! -d .git ]; then
+if [ "$IS_GIT_ROOT" -eq 0 ]; then
   pass "continuity-age: not a git repo — skipping"
 else
   ca_found=0
@@ -2773,7 +2801,7 @@ CURRENT_CATEGORY="up-sync"
 section "Up-sync hint freshness"
 if [ ! -f "ai_context/upsync.${AI_EXT}" ]; then
   pass "up-sync not configured (no ai_context/upsync.${AI_EXT})"
-elif [ ! -d .git ]; then
+elif [ "$IS_GIT_ROOT" -eq 0 ]; then
   pass "up-sync: not a git repo — skipping"
 else
   # Staged (index vs HEAD): non-zero exit ⇒ that path is part of this commit.
@@ -2822,7 +2850,7 @@ CURRENT_CATEGORY="agents-parity"
 section "AGENTS.md parity (cross-AI resume)"
 if [ ! -f CLAUDE.md ]; then
   pass "agents-parity: no CLAUDE.md — nothing to mirror"
-elif [ ! -d .git ]; then
+elif [ "$IS_GIT_ROOT" -eq 0 ]; then
   pass "agents-parity: not a git repo — skipping"
 elif [ ! -f AGENTS.md ]; then
   soft_fail "agents-parity: CLAUDE.md exists but AGENTS.md does not — every non-Claude agent boots from AGENTS.md, so this repo has no cross-AI entry point at all"
@@ -2865,7 +2893,7 @@ fi
 # graceful pass (template pre-bootstrap, non-substrate repos).
 CURRENT_CATEGORY="wrap-continuity"
 section "Wrap continuity (boot contract W1)"
-if [ ! -d .git ]; then
+if [ "$IS_GIT_ROOT" -eq 0 ]; then
   pass "wrap-continuity: not a git repo — skipping"
 elif [ "$IS_TEMPLATE" -eq 1 ]; then
   # TEMPLATE EXEMPTION (v0.1.25, 2026-08-16) — documented, not silent.
@@ -3107,7 +3135,7 @@ fi
 # unless --fail-on=seam-coverage (the "arm" step, deferred).
 CURRENT_CATEGORY="seam-coverage"
 section "WISL seam coverage"
-if [ ! -d .git ]; then
+if [ "$IS_GIT_ROOT" -eq 0 ]; then
   pass "seam-coverage: not a git repo — skipping"
 else
   top=$(git rev-parse --show-toplevel 2>/dev/null)
@@ -3169,7 +3197,7 @@ fi
 # (soft_fail): WARN unless --fail-on=seam-partial.
 CURRENT_CATEGORY="seam-partial"
 section "WISL partial seam declaration"
-if [ ! -d .git ]; then
+if [ "$IS_GIT_ROOT" -eq 0 ]; then
   pass "seam-partial: not a git repo — skipping"
 else
   sp_top=$(git rev-parse --show-toplevel 2>/dev/null)
@@ -3253,7 +3281,7 @@ fi
 # not print like one.
 CURRENT_CATEGORY="route-accuracy"
 section "WISL route accuracy"
-if [ ! -d .git ]; then
+if [ "$IS_GIT_ROOT" -eq 0 ]; then
   pass "route-accuracy: not a git repo — skipping"
 elif [ ! -f "_waystone.${AI_EXT}" ]; then
   pass "route-accuracy: WISL not adopted here (no root card) — out of scope"
@@ -3330,7 +3358,7 @@ fi
 # pattern, not a destination), and promotion is a separate, measured decision.
 CURRENT_CATEGORY="dead-config-key"
 section "Dead config keys"
-if [ ! -d .git ]; then
+if [ "$IS_GIT_ROOT" -eq 0 ]; then
   pass "dead-config-key: not a git repo — skipping"
 else
   dck_cfgs=$(git ls-files 'configs/*.yaml' 'configs/*.yml' 2>/dev/null)
@@ -3484,6 +3512,17 @@ section "Docket filing discipline"
 dk_file=".repo-manager/DOCKET.chloeai"
 if [ ! -f "$dk_file" ]; then
   pass "docket-filing: no ${dk_file} here — the queue lives in the substrate repo"
+elif grep -qxF "DOCKET_HEADERS=1" "$dk_file"; then
+  if dk_report=$(python3 "$SWEEP_DIR/docket-headers.py" "$dk_file"); then
+    while IFS='|' read -r dk_status dk_message; do
+      case "$dk_status" in
+        pass) pass "docket-filing: $dk_message" ;;
+        warn) soft_fail "docket-filing: $dk_message" ;;
+      esac
+    done <<< "$dk_report"
+  else
+    soft_fail "docket-filing: structured header check did not run"
+  fi
 else
   dk_found=0
   while IFS='|' read -r dk_kind dk_id dk_extra; do
@@ -3655,7 +3694,7 @@ fi
 
 CURRENT_CATEGORY="dev-flag-always-on"
 section "Dev flags in always-on agents"
-if [ ! -d .git ]; then
+if [ "$IS_GIT_ROOT" -eq 0 ]; then
   pass "dev-flag-always-on: not a git repo — skipping"
 else
   dfa_plists=$(git ls-files '*.plist' 2>/dev/null)
@@ -4128,6 +4167,35 @@ else
     pass "doc-version: no skill here pairs a versioned script with a version-claiming SKILL.md"
   elif [ "$dv_bad" -eq 0 ]; then
     pass "doc-version: ${dv_checked} skill doc(s) match their script's version"
+  fi
+fi
+
+# One census across local manifest checkouts. Keep it off routine commit paths
+# until its warnings have been sized on the fleet.
+if [ "$LIBRARIAN_SCAN" -eq 1 ]; then
+  CURRENT_CATEGORY="librarian-scan"
+  section "Librarian L1 census"
+  if l1_results=$(python3 "$SWEEP_DIR/librarian-scan.py" "$(pwd -P)" --warn-days "${LIBRARIAN_PROVISIONAL_WARN_DAYS:-30}"); then
+    l1_quiet="$QUIET_OUTPUT"
+    QUIET_OUTPUT=0
+    while IFS='|' read -r l1_level l1_category l1_message; do
+      case "$l1_category" in
+        dangling-memory-id) CURRENT_CATEGORY="dangling-memory-id" ;;
+        orphan-record) CURRENT_CATEGORY="orphan-record" ;;
+        unsymlinked-project-key) CURRENT_CATEGORY="unsymlinked-project-key" ;;
+        provisional-staleness) CURRENT_CATEGORY="provisional-staleness" ;;
+        librarian-scan) CURRENT_CATEGORY="librarian-scan" ;;
+        *) continue ;;
+      esac
+      if [ "$l1_level" = "info" ]; then
+        pass "$l1_message"
+      else
+        soft_fail "$l1_message"
+      fi
+    done <<< "$l1_results"
+    QUIET_OUTPUT="$l1_quiet"
+  else
+    soft_fail "Librarian L1 did not run; check Python, helper and warn-days."
   fi
 fi
 
