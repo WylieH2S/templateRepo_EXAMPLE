@@ -21,6 +21,38 @@ After bootstrap:
 2. Fill in `ai_context/project_brief.md` and `ai_context/CURRENT_MISSION.md`
 3. `git add . && git commit -m "bootstrap: MyProject"`
 
+## How It Fits Together
+
+Each project works on its own. If you run several, a parent workspace sits above them and gives you one view of all of them.
+
+```
+ PARENT WORKSPACE   one folder that holds all your repos (optional, from workspace/)
+ +----------------------------------------------------------------------+
+ |  ROSTER          which projects exist, and which are active          |
+ |  inbox           notes that belong to no single project              |
+ |  HI Mode         the operating charter every project extends         |
+ |  fleet-status    shows the latest handoff from every project         |
+ +----------------------------------------------------------------------+
+        | charter: rules go down                 ^ handoffs: read from above
+        v                                        |
+ +--------------------+  +--------------------+  +--------------------+
+ |  project A         |  |  project B         |  |  project C         |
+ |  made by           |  |                    |  |                    |
+ |  init-project.sh   |  |        ...         |  |        ...         |
+ +--------------------+  +--------------------+  +--------------------+
+
+ INSIDE ONE PROJECT   every agent follows the same loop
+
+   AGENTS.md / CLAUDE.md --> last handoff --> work --> new handoff --> push
+                                  ^                        |            |
+                                  |     next session       |      blocked if
+                                  +------------------------+      it's missing
+```
+
+- **Projects don't depend on the workspace folder.** The one shared piece is the HI Mode charter, which each project extends from `~/.claude/skills/hi-mode/`.
+- **Handoffs are the link.** A project keeps one stop record, and `fleet-status` reads the last block of each.
+- **Template changes don't spread by themselves.** Existing projects keep the version they were created from.
+
 ## Workspace Setup (optional but recommended)
 
 If you manage multiple repos under a single parent folder (e.g. `~/Documents/Projects/GitHub/`), the `workspace/` directory in this repo contains a scaffold for that parent folder — a ROSTER, shared AI skills, cross-repo inbox, and a starter operating charter.
