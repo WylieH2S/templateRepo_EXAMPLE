@@ -10,15 +10,15 @@
 **You are here because `STARTUP_AI.{{AI}}ai` sent you.** `STARTUP_AI.{{AI}}ai` is the authoritative READ_ORDER source — follow what it tells you to read, in the order it tells you. This file is the file map and conventions reference, not a competing boot sequence.
 
 The order STARTUP_AI specifies (for context):
-1. `readme_AI.{{AI}}ai` — active state
-2. `ai_context/START_HERE.md` — this file
-3. `ai_context/ai_rules.{{AI}}ai` — hard constraints
-4. `ai_context/glossary.{{AI}}ai` — terminology
-5. `ai_context/project_brief.md` — what the project IS
-6. `ai_context/CURRENT_MISSION.md` — active scope, stop conditions
-7. `ai_context/current_state.md` — version, status, open items
-8. `WORKSHEET.hey{{HUMAN}}` — human input channel
-9. `AI_HANDOFF.{{AI}}ai` — last 2–3 session entries
+1. `AI_HANDOFF.{{AI}}ai` — last block only: the latest handoff
+2. `readme_AI.{{AI}}ai` — active state
+3. `ai_context/START_HERE.md` — this file
+4. `ai_context/ai_rules.{{AI}}ai` — hard constraints
+5. `ai_context/glossary.{{AI}}ai` — terminology
+6. `ai_context/project_brief.md` — what the project IS
+7. `ai_context/CURRENT_MISSION.md` — active scope, stop conditions
+8. `ai_context/current_state.md` — version, status, open items
+9. `WORKSHEET.hey{{HUMAN}}` — human input channel
 
 After boot: echo the unlock phrase, list THREADS, list ASSUMPTIONS, restate the current mission in one sentence, check for new human input.
 
@@ -49,15 +49,15 @@ Before choosing any work:
 | `current_state.md` | Version, status, open items, recent deltas. | Every session that changes code |
 | `decision_log.md` | Key decisions that still affect current work. | When decisions are made or superseded |
 | `decisions/` | ADR archive. Tier 2 — read on demand for architectural questions. | When architectural decisions are made |
-| `readme_AI_archive.{{AI}}ai` | Historical threads, decisions, delta, old handoffs. Tier 2. | When readme_AI.{{AI}}ai overflows |
+| `readme_AI_archive.{{AI}}ai` | Historical threads, decisions, delta. Tier 2. | When readme_AI.{{AI}}ai overflows |
 
 ### Repo root
 | File | Purpose | Notes |
 |------|---------|-------|
-| `readme_AI.{{AI}}ai` | Entry point -- points here. | Lean pointer, not the cartridge |
+| `readme_AI.{{AI}}ai` | Project cartridge: threads, assumptions, state. | No handoffs here |
 | `STARTUP_AI.{{AI}}ai` | Tool-agnostic boot file. | Read by any AI; defines READ_ORDER |
 | `WORKSHEET.hey{{HUMAN}}` | {{OWNER_NAME}}'s input channel. Test reports, answers, notes. | Check every session. Move handled items to HISTORY. |
-| `AI_HANDOFF.{{AI}}ai` | Shared AI-to-AI session journal. Append-only. | Add an entry when your session materially changes code or direction |
+| `AI_HANDOFF.{{AI}}ai` | The one stop record; its last block is the latest handoff. | Add or update your block before every stop that changed something |
 | `SIDEQUESTS.{{AI}}ai` | Cross-project parked-idea bank. | Drop ideas that came up but don't belong to this project |
 | `CLAUDE.md` | Claude Code auto-read project instructions. | Auto-loaded by Claude Code; other AIs read manually |
 | `AGENTS.md` | Pointer for non-Claude agents. | Codex and other tools read this |
@@ -146,20 +146,9 @@ When you author one:
 
 ## Session Handoff Protocol
 
-When your session materially changes code, continuity, or design direction, append an entry to `AI_HANDOFF.{{AI}}ai`:
-
-```
-@YYYY-MM-DDTHH:MM-zzzz|SESSION|
-ai_name="..."|
-model="..."|
-focus_mode="..."|
-time_range="..."|
-summary="1-3 sentence summary of what changed or was concluded."|
-changed="Files modified, or 'none'."|
-observed="Test results, failures, or repo facts established."|
-next="Concrete recommended next step(s)."|
-signature="AI name | model | focus mode | timestamp range"
-```
+`AI_HANDOFF.{{AI}}ai` is the only stop record. Before you stop, if you changed anything, add a handoff block at
+the end of it (or update your own from this session) and commit it. The format is at the top of that
+file. `.agents/hooks/wrap-check.sh` blocks a push when 3 or more work commits have no handoff.
 
 Also update `current_state.md` in this folder if the version, status, or open items changed.
 

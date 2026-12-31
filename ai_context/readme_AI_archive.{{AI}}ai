@@ -62,8 +62,7 @@ evidence="none"
 ---
 
 HANDOFF_ARCHIVE:
-; HANDOFF entries older than the latest 2. Move from readme_AI.{{AI}}ai as new entries accumulate.
-; (none yet — see readme_AI.{{AI}}ai for current entries)
+; Not here. Old handoffs go to ai_context/AI_HANDOFF_archive.{{AI}}ai.
 
 ---
 

@@ -31,6 +31,9 @@ echo -e "${BOLD}Fleet status — $(date '+%Y-%m-%d')${RESET}"
 echo -e "${DIM}Workspace: $WORKSPACE_ROOT${RESET}"
 echo ""
 
+# AI_HANDOFF is appended to, so its newest block is last.
+tail_first() { awk '{ l[NR]=$0 } END { for (i=NR; i; i--) print l[i] }'; }
+
 REPOS_FOUND=0
 REPOS_WITH_HANDOFF=0
 REPOS_NO_CARTRIDGE=()
@@ -45,7 +48,11 @@ for repo_path in "$WORKSPACE_ROOT"/*/; do
     [ -d "$repo_path/.git" ] || continue
     REPOS_FOUND=$((REPOS_FOUND + 1))
 
-    cartridge="$repo_path/readme_AI.{{AI}}ai"
+    # AI_HANDOFF is the stop record (ADR-010); older repos keep handoffs in readme_AI.
+    cartridge="$repo_path/AI_HANDOFF.{{AI}}ai"; newest_first=tail_first
+    if ! grep -q '^zoom_level=' "$cartridge" 2>/dev/null; then
+        cartridge="$repo_path/readme_AI.{{AI}}ai"; newest_first=cat
+    fi
 
     if [ -z "$cartridge" ]; then
         REPOS_NO_CARTRIDGE+=("$repo_name")
@@ -61,7 +68,7 @@ for repo_path in "$WORKSPACE_ROOT"/*/; do
             last_line="$candidate"
             break
         fi
-    done < <(grep -n '^@[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]|' "$cartridge")
+    done < <(grep -n '^@[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]|' "$cartridge" 2>/dev/null | $newest_first)
     if [ -z "$last_line" ]; then
         REPOS_NO_HANDOFF+=("$repo_name")
         continue
@@ -78,7 +85,7 @@ for repo_path in "$WORKSPACE_ROOT"/*/; do
     block=$(tail -n +"$lineno" "$cartridge" | head -60)
 
     zoom=$(echo "$block"   | grep '^zoom_level='         | head -1 | cut -d= -f2-)
-    model=$(echo "$block"  | grep '^recommended_model='  | head -1 | cut -d= -f2-)
+    model=$(echo "$block"  | grep -E '^recommended_(capability|model)=' | head -1 | cut -d= -f2-)
     effort=$(echo "$block" | grep '^recommended_effort=' | head -1 | cut -d= -f2-)
     reason=$(echo "$block" | grep '^reason='             | head -1 | sed 's/^reason="\(.*\)"/\1/')
     signed=$(echo "$block" | grep '^signed='             | head -1 | sed 's/^signed="\(.*\)"/\1/')
@@ -99,10 +106,10 @@ for repo_path in "$WORKSPACE_ROOT"/*/; do
     fi
 
     # First 3 task_queue items
-    task_lines=$(echo "$block" | grep -E '^\s*\{tier:' | head -3)
+    task_lines=$(echo "$block" | grep -E '^\s*\{(tier|capability):' | head -3)
     if [ -n "$task_lines" ]; then
         while IFS= read -r tline; do
-            tier_val=$(echo "$tline" | sed 's/.*{tier:\([^,}]*\).*/\1/' | tr -d ' ')
+            tier_val=$(echo "$tline" | sed -E 's/.*\{(tier|capability):([^,}]*).*/\2/' | tr -d ' "')
             task_text=$(echo "$tline" | sed 's/.*task:"\([^"]*\)".*/\1/')
             short_task="${task_text:0:72}"
             [ ${#task_text} -gt 72 ] && short_task="${short_task}..."

@@ -72,6 +72,9 @@ carrier_note=""
 HB_PATH=""
 if [ -z "$AI_EXT" ]; then
   carrier_note="  • carrier extension UNRESOLVED (no ${R}/_waystone.<ext>) — the unwrapped-commits check below did not run."
+elif _wc=$(sed -nE 's/^WRAP_CARRIER="?([^"#]*)"?.*/\1/p' "$R/.claude/drift-sweep.conf" 2>/dev/null | tail -1) \
+     && [ -n "$_wc" ] && [ -f "$R/$_wc" ]; then
+  HB_PATH="$_wc"                                  # the repo names its stop record
 elif [ -f "$R/readme_AI.${AI_EXT}" ]; then
   HB_PATH="readme_AI.${AI_EXT}"
 elif [ -f "$R/.claude/skills/hi-mode/HANDOFF_LOG.${AI_EXT}" ]; then

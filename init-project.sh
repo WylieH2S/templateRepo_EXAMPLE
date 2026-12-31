@@ -139,6 +139,16 @@ done < <(find . -type f -name '*.hey{{HUMAN}}' \
            ! -path './.git/*' ! -path './stacks/*' ! -path './workspace/*' -print0)
 echo "Renamed ${renamed} file(s)."
 
+# ── Name the stop record (ADR-010) ───────────────────────────────────────────
+# Read by drift-sweep, both startup hooks and .agents/hooks/wrap-check.sh. Written here, not
+# shipped in the conf, because the template itself has no sessions to wrap.
+{
+  echo ""
+  echo "# ── The one stop record (ADR-010) ───────────────────────────────────"
+  echo "WRAP_CARRIER=\"AI_HANDOFF.${AI}ai\""
+  echo "WRAP_LIMIT=3   # work commits allowed before a handoff is required"
+} >> .claude/drift-sweep.conf
+
 # ── Copy stack rules into .claude/rules/ ─────────────────────────────────────
 STACK_DIR="stacks/${STACK}"
 RULES_DIR=".claude/rules"

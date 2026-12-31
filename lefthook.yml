@@ -107,6 +107,11 @@ pre-push:
       script: drift-sweep-push.sh
       runner: bash
       args: --quiet --fail-on=working-tree,untracked-docs,file-journals,waystone-validity,waystone-freshness,wrap-continuity,lefthook-verified
+    # Block a push whose work has no handoff (ADR-010). Reads the last handoff block itself, so
+    # touching the file does not satisfy it; drift-sweep's wrap-continuity only sees the touch.
+    - name: wrap-check
+      script: wrap-check.sh
+      runner: bash
     # Block a push that would DISCARD commits the remote already has.
     #
     # REPLACES `no-force-push-main`, which blocked nothing: its body was an echo,

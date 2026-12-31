@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Write a session-end HANDOFF block to the project's continuity file and validate the substrate. Use at the end of a session when you've made meaningful progress and want the next session to pick up cleanly. Captures zoom_level, recommended_model, recommended_effort, task_queue, and next_zoom_trigger in the standard HI Mode format.
+description: Write a session-end HANDOFF block to AI_HANDOFF, the one stop record, and validate the substrate. Use at the end of a session when you've made meaningful progress and want the next session to pick up cleanly. Captures what changed, zoom_level, recommended_capability, recommended_effort, task_queue, and next_zoom_trigger in the standard HI Mode format.
 ---
 
 # /handoff
@@ -9,7 +9,7 @@ Automates the SESSION wrap protocol from HI Mode. Captures session-end state in 
 
 ## What this skill does
 
-1. Determine the target file: prefer `readme_AI.{{AI}}ai`'s `HANDOFF_LOG:` section if present; otherwise append to `AI_HANDOFF.{{AI}}ai`.
+1. The target is `AI_HANDOFF.<ext>`, the only stop record (ADR-010). `<ext>` is the one this repo's `AI_HANDOFF` file already has.
 2. Find the next SESSION-N number by scanning prior entries.
 3. Collect the HANDOFF fields. Infer from the current session where possible; ask the user only for fields that require judgment.
 4. Format and append the block.
@@ -20,16 +20,18 @@ Automates the SESSION wrap protocol from HI Mode. Captures session-end state in 
 
 ```
 @YYYY-MM-DD|SESSION-N|
+summary="1-3 sentences: what changed or was concluded."
+changed="Files, code or continuity changed, or 'none'."
+observed="Test results, failures, or facts established. Say what was not checked."
 zoom_level=STRATEGIC|TACTICAL|OPERATIONAL
-recommended_model=haiku|sonnet|opus
-recommended_effort=low|medium|high
-reason="why this tier suits the next tasks"
+recommended_capability=economy|balanced|frontier|frontier_max
+recommended_effort=low|medium|high|max
+reason="Why the next work needs that capability."
 task_queue=[
-  {tier:X, task:"..."},
-  ...
+  {capability:"X", effort:"Y", task:"..."}
 ]
-next_zoom_trigger="condition that should shift zoom level"
-signed="Model | charter version | date"
+next_zoom_trigger="What should shift the zoom level."
+signed="AI name | model | YYYY-MM-DD"
 ```
 
 ## Fields to gather
@@ -39,12 +41,13 @@ signed="Model | charter version | date"
 | date | today (system) |
 | SESSION-N | next sequential number after last entry |
 | zoom_level | from current HI Mode zoom — ask if uncertain |
-| recommended_model | infer from task_queue tier distribution — ask to confirm |
-| recommended_effort | derived from model (haiku→low, sonnet→medium, opus→high) — ask to confirm |
+| summary, changed, observed | what happened; say what was not checked |
+| recommended_capability | what the next work needs, never a model name |
+| recommended_effort | how hard the next work is |
 | reason | one sentence — synthesize from session work |
-| task_queue | list of `{tier, task}` items; pull from open TODOs, plan items, and known follow-ups |
+| task_queue | list of `{capability, effort, task}` items; pull from open TODOs, plan items, and known follow-ups |
 | next_zoom_trigger | one sentence — what condition flips the zoom level |
-| signed | model name + charter version + today's date |
+| signed | AI name + model + today's date |
 
 ## Ask the user (one consolidated question, not a barrage)
 
@@ -52,7 +55,7 @@ If any of the inferred values look wrong or uncertain, surface them in one AskUs
 
 ## Writeback rules
 
-- Append-only. Do not rewrite prior HANDOFF entries.
+- Do not rewrite another session's block. Update your own while the session continues.
 - The block goes at the bottom of the target file (after the last existing block).
 - Preserve exact format — downstream tools parse this.
 

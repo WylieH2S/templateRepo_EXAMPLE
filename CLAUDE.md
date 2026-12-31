@@ -13,7 +13,7 @@ Budget: **≤ 750 lines total** across all Tier 1 files, enforced by drift-sweep
 | File | Purpose | Lines (audited) |
 |------|---------|-----------------|
 | `STARTUP_AI.{{AI}}ai` | Boot file (READ_ORDER + operating rules) | — |
-| `readme_AI.{{AI}}ai` | Active threads + latest handoff | — |
+| `readme_AI.{{AI}}ai` | Active threads and project state | — |
 | `CLAUDE.md` | This file — path-to-rule routing table | — |
 | `ai_context/ai_rules.{{AI}}ai` | Project-wide hard constraints | — |
 | `ai_context/glossary.{{AI}}ai` | File-type conventions and terminology | — |
@@ -39,14 +39,18 @@ Budget: **≤ 750 lines total** across all Tier 1 files, enforced by drift-sweep
 | File | When to read |
 |------|-------------|
 | `ai_context/decisions/` | Architectural or convention questions |
-| `ai_context/readme_AI_archive.{{AI}}ai` | Historical threads and handoffs |
+| `ai_context/readme_AI_archive.{{AI}}ai` | Historical threads |
 | `ai_context/decision_log.md` | Decisions currently in effect |
-| `AI_HANDOFF.{{AI}}ai` | Cross-session AI journal |
+| `AI_HANDOFF.{{AI}}ai` | Last block at every start: the latest handoff. The rest on demand |
 | `ai_context/technical_reference.md` | Stack-specific build commands, tools, gotchas |
 | `ai_context/CURRENT_MISSION.md` | Restate active mission before code changes |
 | `ai_context/project_brief.md` | Project identity / scope questions |
 | `.claude/templates/` | Boilerplate starters — `TEMPLATE_skill` for new skills, `TEMPLATE_task` for new task defs, `TEMPLATE_cartridge` for new .{{AI}}ai files |
 | `.claude/skills/` | Custom skills available in this repo (e.g. `validate-substrate`) |
+
+## Before You Stop
+
+If you changed anything, add or update your handoff block at the end of `AI_HANDOFF.{{AI}}ai` and commit it. It is the only stop record.
 
 ## Operating Charter
 

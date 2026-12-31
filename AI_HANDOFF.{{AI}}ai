@@ -2,36 +2,50 @@
 DOCUMENT_TYPE="AI_HANDOFF_JOURNAL"
 
 PURPOSE:
-- Shared AI-to-AI handoff and session journal
-- Used by any AI working on this repo (Claude Code, Codex, others)
-- Append session notes here so the next AI can recover context quickly
+- The ONE stop record for this repo, shared by every AI that works here (Claude, Codex, others).
+- The last block is the latest handoff. Read it first at session start.
 
 USAGE:
-- Read this file near session start after `readme_AI.{{AI}}ai`
-- Append a new entry when a session materially changes code, continuity, design direction, or active conclusions
-- Keep entries concise and factual
-- Do not rewrite older entries; append new ones
+- At every stop that changed something, add a block at the END of this file and commit it.
+- Still in the same session? Update your own block instead of adding another.
+- Never rewrite another session's block. Keep a block under 4,096 bytes.
+- Capability is provider-neutral on purpose: never write a model name there.
+- .agents/hooks/wrap-check.sh checks this file: a push is blocked when 3 or more work commits
+  have no new or updated block after them.
 
-ENTRY_TEMPLATE:
-@YYYY-MM-DDTHH:MM-zzzz|SESSION|
-ai_name="..."|
-model="..."|
-focus_mode="..."|
-time_range="..."|
-summary="1-3 sentence plain summary of what changed or was concluded."|
-changed="Files/code/continuity changed, or 'none'."|
-observed="Important test results, failures, or repo facts established this session."|
-next="Concrete recommended next step(s)."|
-signature="AI name | model | focus mode | timestamp range"
+BLOCK_FORMAT (every line starts at the left margin):
+@YYYY-MM-DD|SESSION-N|
+summary="1-3 sentences: what changed or was concluded."
+changed="Files, code or continuity changed, or 'none'."
+observed="Test results, failures, or facts established. Say what was not checked."
+zoom_level=STRATEGIC|TACTICAL|OPERATIONAL
+recommended_capability=economy|balanced|frontier|frontier_max
+recommended_effort=low|medium|high|max
+reason="Why the next work needs that capability."
+task_queue=[
+  {capability:"X", effort:"Y", task:"..."}
+]
+next_zoom_trigger="What should shift the zoom level."
+signed="AI name | model | YYYY-MM-DD"
 
-NOTES:
-- This file is a conversation journal, not the main project cartridge
-- `readme_AI.{{AI}}ai` and the `ai_context/` package remain authoritative for project state
-- `WORKSHEET.hey{{HUMAN}}` remains {{OWNER_NAME}}'s human input channel
+ARCHIVES:
+- (none yet -- when this file holds more than 5 blocks, move the oldest to
+  ai_context/AI_HANDOFF_archive.{{AI}}ai, word for word)
 
 ---
 
-ARCHIVES:
-- (none yet -- once this file grows, archive prior months as AI_HANDOFF_YYYY-MM.{{AI}}ai)
-
-# First session: append your entry below this line.
+@{{TODAY}}|SESSION-001|
+summary="Project created from the template. No work done yet."
+changed="none"
+observed="none"
+zoom_level=STRATEGIC
+recommended_capability=balanced
+recommended_effort=medium
+reason="New project with placeholder state. First work is to define PROJECT_NAME, REPO, GOAL, STATUS, and initial THREADS before any implementation."
+task_queue=[
+  {capability:"balanced", effort:"medium", task:"Define project goal, scope, and success criteria"},
+  {capability:"balanced", effort:"medium", task:"Define initial work threads and acceptance criteria"},
+  {capability:"economy", effort:"low", task:"Set up remote repository (if external)"}
+]
+next_zoom_trigger="Initial project definition complete (PROJECT_NAME, GOAL, initial THREADS defined) → zoom to TACTICAL"
+signed="Template | none | {{TODAY}}"

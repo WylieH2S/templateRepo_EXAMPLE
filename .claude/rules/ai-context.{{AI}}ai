@@ -11,7 +11,7 @@ paths are touched. These rules protect continuity integrity across sessions.
 IMMUTABLE_RULES:
 - Append only. Do not rewrite history in any .{{AI}}ai or .hey{{HUMAN}} file.
 - Do not modify USAGE or STATE sections of readme_AI.{{AI}}ai unless explicitly instructed.
-- Do not delete entries from AI_HANDOFF.{{AI}}ai — move oldest to HANDOFF_ARCHIVE section if needed.
+- Do not delete entries from AI_HANDOFF.{{AI}}ai — move the oldest, word for word, to ai_context/AI_HANDOFF_archive.{{AI}}ai.
 - Do not delete entries from ai_context/decision_log.md — mark SUPERSEDED instead.
 - Do not delete DEC-NNN, EXP-NNN, or CLAR-NNN entries from readme_AI_archive.{{AI}}ai — historical record.
 - Closed THREADS move from readme_AI.{{AI}}ai THREADS to readme_AI_archive.{{AI}}ai with a closure summary line.
@@ -33,7 +33,7 @@ WRITEBACK_TARGETS:
 - Older experiments (overflow from 6) → ai_context/readme_AI_archive.{{AI}}ai EXPERIMENTS
 - Decisions made → ai_context/decision_log.md (in-effect) + ai_context/readme_AI_archive.{{AI}}ai DECISIONS (finalized)
 - Project state changes → ai_context/current_state.md
-- Session end → AI_HANDOFF.{{AI}}ai (append new SESSION-N block)
+- Before every stop that changed something → AI_HANDOFF.{{AI}}ai (add a SESSION-N block, or update your own)
 - Human input handled → WORKSHEET.hey{{HUMAN}} (move to HISTORY section, do not delete)
 - Cross-project parked ideas → SIDEQUESTS.{{AI}}ai (status: parked|active|shipped|dropped)
 

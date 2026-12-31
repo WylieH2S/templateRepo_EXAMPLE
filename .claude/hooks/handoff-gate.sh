@@ -82,7 +82,11 @@ _carrier_ext() {
 for _root in "${CLAUDE_PROJECT_DIR:-}" "$_git_top" "$PWD"; do
   [ -n "$_root" ] && [ -d "$_root" ] || continue
   _ext=$(_carrier_ext "$_root") || continue
-  if [ -f "$_root/readme_AI.${_ext}" ]; then
+  _wc=$(sed -nE 's/^WRAP_CARRIER="?([^"#]*)"?.*/\1/p' "$_root/.claude/drift-sweep.conf" 2>/dev/null | tail -1)
+  if [ -n "$_wc" ] && [ -f "$_root/$_wc" ]; then  # the repo names its stop record
+    ROOT="$_root"; SRC="$_root/$_wc"
+    CTX="in-repo: $(basename "$_root")"; break
+  elif [ -f "$_root/readme_AI.${_ext}" ]; then
     ROOT="$_root"; SRC="$_root/readme_AI.${_ext}"
     CTX="in-repo: $(basename "$_root")"; break
   elif [ -f "$_root/.claude/skills/hi-mode/HANDOFF_LOG.${_ext}" ]; then

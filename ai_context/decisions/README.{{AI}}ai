@@ -56,3 +56,4 @@ What this means going forward. What becomes easier. What becomes harder.
 | [007](007-ski-lift-mechanism.{{AI}}ai) | Formalize Ski-Lift Tooling Intelligence Mechanism | Accepted |
 | [008](008-adr-system.{{AI}}ai) | Adopt Structured ADR System Alongside decision_log.md | Accepted |
 | [009](009-per-duo-extension-genericization.{{AI}}ai) | Per-Duo File Extensions, Auto-Substituted at Init | Accepted |
+| [010](010-one-stop-record.{{AI}}ai) | One Stop Record, Checked by Content | Accepted |

@@ -1,6 +1,6 @@
 # Fleet Status
 
-Surface the latest HANDOFF block from every repo's `readme_AI` cartridge in a single view.
+Surface the latest HANDOFF block from every repo's `AI_HANDOFF` stop record in a single view.
 
 ## Usage
 
@@ -15,9 +15,9 @@ bash ~/.claude/skills/fleet-status/fleet-status.sh
 
 ## What it does
 
-Walks every git repo in the workspace root, finds the latest `@DATE|SESSION|` HANDOFF block in `readme_AI.{{AI}}ai`, and prints:
+Walks every git repo in the workspace root, finds the latest `@DATE|SESSION|` HANDOFF block in `AI_HANDOFF.{{AI}}ai` (or `readme_AI.{{AI}}ai` in older repos), and prints:
 
-- Zoom level, recommended model/effort
+- Zoom level, recommended capability/effort
 - Reason (truncated to 100 chars)
 - Up to 3 queued tasks with tier label
 - Signed model

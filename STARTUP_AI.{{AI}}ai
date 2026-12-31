@@ -19,15 +19,15 @@ BOOT:
 READ_ORDER:
 ; THIS IS THE AUTHORITATIVE READ ORDER. START_HERE.md is a file map / conventions
 ; reference, not a competing sequence. CLAUDE.md is the routing table.
-1 `readme_AI.{{AI}}ai`                  -- active state: open threads, latest handoff
-2 `ai_context/START_HERE.md`           -- file map and conventions
-3 `ai_context/ai_rules.{{AI}}ai`        -- project-wide hard constraints
-4 `ai_context/glossary.{{AI}}ai`        -- file-type conventions and terminology
-5 `ai_context/project_brief.md`        -- what this project IS
-6 `ai_context/CURRENT_MISSION.md`      -- active scope, stop conditions, task contract
-7 `ai_context/current_state.md`        -- current version, status, open items
-8 `WORKSHEET.hey{{HUMAN}}`                    -- check for new human input
-9 `AI_HANDOFF.{{AI}}ai`                 -- last 2-3 session entries
+1 `AI_HANDOFF.{{AI}}ai`                 -- LAST BLOCK ONLY: the latest handoff
+2 `readme_AI.{{AI}}ai`                  -- active state: open threads
+3 `ai_context/START_HERE.md`           -- file map and conventions
+4 `ai_context/ai_rules.{{AI}}ai`        -- project-wide hard constraints
+5 `ai_context/glossary.{{AI}}ai`        -- file-type conventions and terminology
+6 `ai_context/project_brief.md`        -- what this project IS
+7 `ai_context/CURRENT_MISSION.md`      -- active scope, stop conditions, task contract
+8 `ai_context/current_state.md`        -- current version, status, open items
+9 `WORKSHEET.hey{{HUMAN}}`                    -- check for new human input
 
 AUTHORITY_ORDER:
 1 this startup file defines boot order only
@@ -56,9 +56,13 @@ DEFAULT_STARTUP_BEHAVIOR:
 - If a user task is already given:
   - proceed with that task using the loaded context
 
+STOP_RULES:
+- Before you stop, if you changed anything: add a handoff block at the end of `AI_HANDOFF.{{AI}}ai`,
+  or update your own from this session, and commit it. The format is at the top of that file.
+- It is the only stop record. A push with 3 or more work commits and no new handoff is blocked.
+
 WRITEBACK_RULES:
 - When a decision, experiment result, roadmap change, or clarification affects future correctness:
-  - append a session entry to `AI_HANDOFF.{{AI}}ai`
   - update `ai_context/current_state.md` (version, status, open items)
   - log decisions in `ai_context/decision_log.md` if they remain in effect
 - Do not rewrite prior history; append only

@@ -1,6 +1,6 @@
 # Template Repository Example
 
-Canonical project template with the full two-tier AI continuity system, HI Mode bootstrap, stack starter packs, and HANDOFF/ZOOM workflow.
+Canonical project template with the full two-tier AI continuity system, HI Mode bootstrap, stack starter packs, and an enforced handoff workflow.
 
 ## Quick Start
 
@@ -38,7 +38,8 @@ Deploys: ROSTER, drift-sweep, validate-substrate, fleet-status (surfaces HANDOFF
 |---|---|
 | `CLAUDE.md` | Path-routing table. Auto-loaded by Claude Code. Defines Tier 1 / path-scoped / Tier 2 file layout. |
 | `STARTUP_AI.{{AI}}ai` | Boot file. Defines READ_ORDER and operating rules. Tool-agnostic — Codex and other agents read this too. |
-| `readme_AI.{{AI}}ai` | Active state cartridge: THREADS, ASSUMPTIONS, latest HANDOFF. |
+| `readme_AI.{{AI}}ai` | Active state cartridge: THREADS, ASSUMPTIONS, STATE. |
+| `AI_HANDOFF.{{AI}}ai` | The one stop record. Its last block is the latest handoff. |
 | `AGENTS.md` | Pointer for non-Claude agents. |
 | `init-project.sh` | One-shot bootstrap (self-deletes after run). |
 
@@ -50,6 +51,7 @@ Deploys: ROSTER, drift-sweep, validate-substrate, fleet-status (surfaces HANDOFF
 | `ai_modules/` | HI Mode personality shim + brainstorming + systematic_debugging skill modules |
 | `.claude/rules/` | Path-scoped rules (code, tests, ai-context, docs) — loaded only when matching paths are touched |
 | `.claude/skills/` | `validate-substrate` (structural check), `drift-sweep` (code/substrate drift), `handoff` (session wrap), `ski-lift` (tooling observations) |
+| `.agents/hooks/` | Checks shared by every agent: `wrap-check.sh` |
 | `.claude/templates/` | Boilerplate starters (TEMPLATE_cartridge, TEMPLATE_skill, TEMPLATE_task, etc.) |
 | `stacks/` | 12 stack starter packs (ts-node, python, swift-ios, go, rust, java-spring, kotlin, ruby-rails, elixir-phoenix, dotnet, php-laravel, generic). Init script copies one into `.claude/rules/` then offers to delete the rest. |
 | `lefthook.yml` | Pre-commit guards (junk files, secrets, large files) |
@@ -74,34 +76,40 @@ bash .claude/skills/validate-substrate/validate.sh
 
 Checks Tier 1 file presence, path-scoped rules, ai_modules, EXTENDS path resolution, tracked junk, unfilled placeholder tokens, freshness (90-day window), and size sanity. Detects "template mode" via the presence of `init-project.sh` and softens checks that only apply post-bootstrap.
 
-## HANDOFF / ZOOM / Tier Format
+## Handoffs
 
-Every session appends a HANDOFF block to `readme_AI.{{AI}}ai`:
+`AI_HANDOFF.{{AI}}ai` is the one stop record. Before stopping, an agent that changed something adds a block to the end of it:
 
 ```
 @YYYY-MM-DD|SESSION-N|
+summary="1-3 sentences: what changed or was concluded."
+changed="Files, code or continuity changed, or 'none'."
+observed="Test results, failures, or facts established. Say what was not checked."
 zoom_level=STRATEGIC|TACTICAL|OPERATIONAL
-recommended_model=haiku|sonnet|opus
-recommended_effort=low|medium|high
-reason="..."
-task_queue=[{tier:X, task:"..."}, ...]
-next_zoom_trigger="..."
-signed="Model | charter version | date"
+recommended_capability=economy|balanced|frontier|frontier_max
+recommended_effort=low|medium|high|max
+reason="Why the next work needs that capability."
+task_queue=[
+  {capability:"X", effort:"Y", task:"..."}
+]
+next_zoom_trigger="What should shift the zoom level."
+signed="AI name | model | YYYY-MM-DD"
 ```
 
-Tier mapping:
+Capability is provider-neutral: each tool maps `economy`, `balanced`, `frontier` and `frontier_max` to its own current models.
 
-| Tier | Model | Use for |
-|---|---|---|
-| haiku | Claude Haiku 4.5 | Git ops, file moves, .gitignore, one-line commits |
-| sonnet | Claude Sonnet 4.6 | Normal dev, multi-file edits, planning, writebacks |
-| opus | Claude Opus 4.7 | Architecture, deep debugging, cross-project design |
+This is enforced, not just requested. `.agents/hooks/wrap-check.sh` looks for a new or updated block:
+
+- **On push** (any agent or person): blocked once 3 work commits have no handoff.
+- **On Stop** (Claude and Codex): the agent is asked to wrap, at the same limit. Codex runs project hooks only after you trust them.
+
+Change the limit with `WRAP_LIMIT` in `.claude/drift-sweep.conf`.
 
 THREADS format: `THR-###|status|tier=X|"description"` where status is `open|blocked|closed` and tier is `haiku|sonnet|opus`.
 
 ## Codex / non-Claude agents
 
-The substrate is model-agnostic. Read order, HANDOFF format, and writeback rules apply to any agent. See `AGENTS.md` for the entry point. Substitute Claude tier names with model-equivalents in HANDOFF blocks (e.g. `recommended_model=gpt-4`).
+The substrate is model-agnostic. Read order, HANDOFF format, and writeback rules apply to any agent. See `AGENTS.md` for the entry point.
 
 ---
 

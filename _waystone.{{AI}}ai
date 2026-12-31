@@ -32,7 +32,7 @@ risk: >-
   internal seams, so there is no subsystem a blanket claim could leave unrouted.
 continuity: "This repo is TEMPLATE status in the workspace ROSTER — read-only unless updating a fleet-wide standard. Substrate packs live in stacks/; workspace-level canonical skill copies are deployed per workspace/SETUP.md (repos symlink to those, not to this repo). validate-substrate and the standard lefthook hooks here are the authoritative pattern source. This waystone describes the TEMPLATE repo itself — init-project.sh deletes it at bootstrap."
 validation: "bash -n init-project.sh && bash .claude/skills/validate-substrate/validate.sh"
-verified_at: "ab05a40"
+verified_at: "df8f0b2"
 actors:
   maintainer-ai: write   # the AI maintaining the template standards
   other-agents: read

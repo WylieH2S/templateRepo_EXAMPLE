@@ -1,0 +1,31 @@
+#{{AIHEADER}}:1
+# ADR-010: One Stop Record, Checked by Content
+**Status:** Accepted
+**Date:** {{TODAY}}
+**Signed:** {{OWNER_NAME}}
+
+## Context
+The entry files told agents to record a session in `AI_HANDOFF`, while the wrap check and the
+startup hooks read `readme_AI`. An agent that followed its instructions exactly still failed the
+check, or passed it by touching the right file. Neither entry file asked for a wrap at all.
+
+## Decision
+- `AI_HANDOFF.{{AI}}ai` is the only stop record. Its last block is read first at startup.
+- `readme_AI.{{AI}}ai` keeps threads and project state, not handoffs.
+- `.agents/hooks/wrap-check.sh` decides whether work is wrapped by comparing the last handoff
+  block between commits. It blocks a push, and a Stop hook asks Claude or Codex to wrap, once
+  three work commits are waiting (`WRAP_LIMIT` in `.claude/drift-sweep.conf`).
+
+## Alternatives Considered
+| Option | Why Rejected |
+|--------|-------------|
+| `readme_AI` as the stop record | Every agent's entry file already named `AI_HANDOFF` |
+| Require a handoff on every push | Punishes small fixes and human pushes |
+| Remind on every Stop | Stop fires after every reply, so it would nag constantly |
+| Rely on the handoff skill | It lives in Claude's folder; other agents do not load it |
+
+## Consequences
+- Codex asks the user to trust a project's hooks before it runs them. Until then only the push
+  check applies.
+- The check reads structure, not meaning. A block of nonsense still passes.
+- Tools that look for handoffs in `readme_AI` must read `AI_HANDOFF` instead.
